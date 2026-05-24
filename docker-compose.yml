@@ -1,0 +1,71 @@
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: produtos-db
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "Teste123!"
+      MSSQL_PID: "Express"
+    ports:
+      - "1433:1433"
+    volumes:
+      - dbdata:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Teste123!' -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  db-init:
+    image: mcr.microsoft.com/mssql-tools
+    container_name: produtos-db-init
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./migrations:/migrations:ro
+    entrypoint: /bin/bash
+    command: >
+      -c "
+        set -e &&
+        echo 'Criando database ApiProdutos...' &&
+        /opt/mssql-tools/bin/sqlcmd -S db -U sa -P 'Teste123!' -Q \"IF DB_ID('ApiProdutos') IS NULL CREATE DATABASE ApiProdutos\" &&
+        echo 'Rodando 000-create-table.sql...' &&
+        /opt/mssql-tools/bin/sqlcmd -S db -U sa -P 'Teste123!' -d ApiProdutos -i /migrations/000-create-table.sql &&
+        echo 'Rodando 001-imagem-constraints.sql...' &&
+        /opt/mssql-tools/bin/sqlcmd -f 65001 -S db -U sa -P 'Teste123!' -d ApiProdutos -i /migrations/001-imagem-constraints.sql &&
+        echo 'Migrations concluidas.'
+      "
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: produtos-backend
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    environment:
+      DB_SERVER: db
+      DB_PORT: "1433"
+      DB_USER: sa
+      DB_PASSWORD: "Teste123!"
+      DB_NAME: ApiProdutos
+      DB_ENCRYPT: "false"
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: produtos-frontend
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+volumes:
+  dbdata:

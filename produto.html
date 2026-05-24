@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Produto — Detalhes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css" />
+</head>
+<body data-screen-label="02 Detalhes">
+  <main class="sheet" id="sheet">
+
+    <div class="crumbs">
+      <a href="index.html">Produtos</a>
+      <span class="sep">/</span>
+      <span id="crumbCode">…</span>
+    </div>
+
+    <!-- Skeleton header -->
+    <div id="content">
+      <div class="detail-head">
+        <div class="hero skeleton"></div>
+        <div style="flex:1">
+          <div class="skeleton" style="height:34px;width:60%;margin-bottom:10px"></div>
+          <div class="skeleton" style="height:14px;width:40%"></div>
+        </div>
+      </div>
+      <div class="skeleton" style="height:14px;width:100%;margin:8px 0"></div>
+      <div class="skeleton" style="height:14px;width:80%;margin:8px 0"></div>
+      <div class="skeleton" style="height:14px;width:90%;margin:8px 0"></div>
+    </div>
+
+    <footer class="app-footer">
+      <span class="glyph">·</span>
+      <b>Gabriel Pedrosa do Carmo Nonato</b>
+      <span class="sep">·</span>
+      Engenharia de Software
+      <span class="sep">·</span>
+      RA <b>1522389</b>
+      <span class="glyph">·</span>
+    </footer>
+
+  </main>
+
+  <!-- ====================== EDIT MODAL ====================== -->
+  <div class="modal-backdrop" id="editBack">
+    <div class="modal" role="dialog" aria-modal="true">
+      <h2>Editar produto</h2>
+      <div class="sub">Atualiza via <code>PUT&nbsp;/produtos/{codigo}</code>.</div>
+      <form id="editForm" novalidate>
+        <div class="grid">
+          <div class="field">
+            <label>Código</label>
+            <input name="codigo" disabled />
+            <div class="hint">Código não pode ser alterado.</div>
+          </div>
+          <div class="field">
+            <label>Nome</label>
+            <input name="nome" required />
+            <div class="err">Informe o nome.</div>
+          </div>
+          <div class="field">
+            <label>Preço (R$)</label>
+            <input name="preco" type="number" min="0" step="0.01" required />
+            <div class="err">Preço inválido.</div>
+          </div>
+          <div class="field">
+            <label>Quantidade</label>
+            <input name="quantidade" type="number" min="0" step="1" required />
+            <div class="err">Quantidade inválida.</div>
+          </div>
+          <div class="field">
+            <label>Categoria</label>
+            <select name="categoria" required></select>
+            <input name="categoriaNova" placeholder="Nova categoria…" autocomplete="off" style="display:none;margin-top:6px" />
+            <div class="err">Selecione ou informe a categoria.</div>
+          </div>
+          <div class="field">
+            <label>Avaliação</label>
+            <div class="rating-row" data-rating="0">
+              <span class="star" data-v="1">★</span>
+              <span class="star" data-v="2">★</span>
+              <span class="star" data-v="3">★</span>
+              <span class="star" data-v="4">★</span>
+              <span class="star" data-v="5">★</span>
+            </div>
+            <input type="hidden" name="avaliacao" value="0" />
+          </div>
+          <div class="field full">
+            <label>URL da imagem</label>
+            <input name="imagem" />
+          </div>
+          <div class="field full">
+            <label>Descrição</label>
+            <textarea name="descricao"></textarea>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn" data-act="cancel">Cancelar</button>
+          <button type="submit" class="btn primary">Salvar alterações</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =================== CONFIRM DIALOG ===================== -->
+  <div class="modal-backdrop" id="confirmBack">
+    <div class="confirm" role="alertdialog" aria-modal="true">
+      <h3>Excluir produto?</h3>
+      <p id="confirmMsg">Esta ação não pode ser desfeita.</p>
+      <div class="modal-actions">
+        <button class="btn" data-act="cancel">Cancelar</button>
+        <button class="btn danger solid" data-act="ok">Excluir</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="produtos-client.js"></script>
+  <script>
+  (function () {
+    const API = window.ProdutoAPI;
+    const params = new URLSearchParams(location.search);
+    const codigo = params.get("codigo");
+
+    const contentEl = document.getElementById("content");
+    const crumbCode = document.getElementById("crumbCode");
+    const editBack  = document.getElementById("editBack");
+    const editForm  = document.getElementById("editForm");
+    const confirmBack = document.getElementById("confirmBack");
+
+    let current = null;
+
+    if (!codigo) {
+      showError("Código de produto ausente na URL.");
+      return;
+    }
+    crumbCode.textContent = codigo;
+    document.title = `Produto ${codigo} — Detalhes`;
+
+    // ---------- Load ---------------------------------------
+    async function load() {
+      try {
+        const p = await API.get(codigo);
+        if (!p) {
+          showError("Produto não encontrado.");
+          return;
+        }
+        current = p;
+        render(p);
+      } catch (err) {
+        console.error(err);
+        showError(err.message || "Erro ao carregar.");
+      }
+    }
+
+    function render(p) {
+      document.title = `${p.nome} — Detalhes`;
+      const screen = document.body;
+      screen.setAttribute("data-screen-label", "02 Detalhes · " + (p.nome || codigo));
+
+      contentEl.innerHTML = `
+        <div class="detail-head">
+          <div class="hero" style="${p.imagem ? `background-image:url('${esc(p.imagem)}')` : ""}"></div>
+          <div style="flex:1;min-width:0">
+            <h1 class="detail-title">${esc(p.nome || "(sem nome)")}</h1>
+            <div class="detail-sub">
+              <span><b>Cód.</b> ${esc(p.codigo)}</span>
+              <span>·</span>
+              <span><b>Categoria</b> ${esc(p.categoria || "—")}</span>
+              <span>·</span>
+              <span><b>Estoque</b> ${Number(p.quantidade) || 0} un.</span>
+            </div>
+          </div>
+        </div>
+
+        <button class="read-me open" id="overviewBtn" aria-expanded="true">
+          <span class="chev">▸</span><span>Visão geral</span>
+        </button>
+
+        <ul class="kv-list">
+          <li class="kv-row">
+            <span class="glyph">■</span>
+            <span class="k">Preço</span>
+            <span class="v" style="font-weight:600">${API.formatPrice(p.preco)}</span>
+          </li>
+          <li class="kv-row">
+            <span class="glyph">▲</span>
+            <span class="k">Código</span>
+            <span class="v">${esc(p.codigo)}</span>
+          </li>
+          <li class="kv-row">
+            <span class="glyph">●</span>
+            <span class="k">Categoria</span>
+            <span class="v">${esc(p.categoria || "—")}</span>
+          </li>
+          <li class="kv-row">
+            <span class="glyph">▽</span>
+            <span class="k">Quantidade em estoque</span>
+            <span class="v">${Number(p.quantidade) || 0}</span>
+          </li>
+          <li class="kv-row">
+            <span class="glyph">★</span>
+            <span class="k">Avaliação</span>
+            <span class="v"><span class="stars">${API.stars(p.avaliacao)}</span> &nbsp;<span style="color:var(--muted)">(${Number(p.avaliacao) || 0}/5)</span></span>
+          </li>
+          <li class="kv-row">
+            <span class="glyph">—</span>
+            <span class="k">Descrição</span>
+            <span class="v long">${esc(p.descricao || "—")}</span>
+          </li>
+        </ul>
+
+        <div class="detail-actions">
+          <a class="btn" href="index.html"><span class="glyph">←</span> Voltar</a>
+          <span style="flex:1"></span>
+          <button class="btn" id="editBtn"><span class="glyph">✎</span> Editar</button>
+          <button class="btn danger" id="delBtn"><span class="glyph">⌫</span> Excluir</button>
+        </div>
+      `;
+
+      // overview collapse
+      const ovBtn = document.getElementById("overviewBtn");
+      const kv = contentEl.querySelector(".kv-list");
+      ovBtn.addEventListener("click", () => {
+        const open = ovBtn.classList.toggle("open");
+        kv.style.display = open ? "" : "none";
+      });
+
+      document.getElementById("editBtn").addEventListener("click", openEdit);
+      document.getElementById("delBtn").addEventListener("click", openConfirm);
+    }
+
+    function showError(msg) {
+      contentEl.innerHTML = `
+        <div class="empty">
+          <b>${esc(msg)}</b><br/>
+          <a class="btn em-btn" href="index.html">← Voltar ao catálogo</a>
+        </div>`;
+    }
+
+    // ---------- Edit modal ---------------------------------
+    async function populateCategoriaSelect() {
+      const sel = editForm.elements["categoria"];
+      const nova = editForm.elements["categoriaNova"];
+      const set = new Set();
+      if (current?.categoria) set.add(current.categoria);
+      try {
+        const all = await API.list();
+        if (Array.isArray(all)) {
+          for (const p of all) if (p.categoria) set.add(p.categoria);
+        }
+      } catch (_) { /* keep current at least */ }
+      const cats = [...set].sort((a, b) => a.localeCompare(b, "pt-BR"));
+      sel.innerHTML = cats
+        .map(c => `<option value="${esc(c)}"${c === current.categoria ? " selected" : ""}>${esc(c)}</option>`)
+        .join("") +
+        `<option value="__new__">+ Nova categoria…</option>`;
+      nova.style.display = "none";
+      nova.value = "";
+    }
+
+    editForm.addEventListener("change", (e) => {
+      if (e.target.name !== "categoria") return;
+      const sel = editForm.elements["categoria"];
+      const nova = editForm.elements["categoriaNova"];
+      if (sel.value === "__new__") {
+        nova.style.display = "";
+        setTimeout(() => nova.focus(), 50);
+      } else {
+        nova.style.display = "none";
+        nova.value = "";
+      }
+    });
+
+    async function openEdit() {
+      if (!current) return;
+      editForm.elements["codigo"].value     = current.codigo;
+      editForm.elements["nome"].value       = current.nome || "";
+      editForm.elements["preco"].value      = current.preco ?? "";
+      editForm.elements["quantidade"].value = current.quantidade ?? 0;
+      editForm.elements["imagem"].value     = current.imagem || "";
+      editForm.elements["descricao"].value  = current.descricao || "";
+      setRating(Number(current.avaliacao) || 0);
+      editForm.querySelectorAll(".field").forEach(f => f.classList.remove("has-error"));
+      editBack.classList.add("open");
+      await populateCategoriaSelect();
+    }
+    function closeEdit() { editBack.classList.remove("open"); }
+    editBack.addEventListener("click", (e) => { if (e.target === editBack) closeEdit(); });
+    editForm.querySelector('[data-act="cancel"]').addEventListener("click", closeEdit);
+
+    // rating
+    const rate = editForm.querySelector(".rating-row");
+    const stars = [...rate.querySelectorAll(".star")];
+    stars.forEach(s => s.addEventListener("click", () => setRating(Number(s.dataset.v))));
+    function setRating(v) {
+      rate.dataset.rating = v;
+      editForm.elements["avaliacao"].value = v;
+      stars.forEach(s => s.classList.toggle("on", Number(s.dataset.v) <= v));
+    }
+
+    editForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(editForm).entries());
+      // Resolve categoria: special "__new__" → use Nova input value
+      if (data.categoria === "__new__") {
+        data.categoria = String(data.categoriaNova || "").trim();
+      }
+      let ok = true;
+      ["nome", "categoria"].forEach(k => {
+        const target = k === "categoria"
+          ? (editForm.elements["categoria"].value === "__new__"
+              ? editForm.elements["categoriaNova"]
+              : editForm.elements["categoria"])
+          : editForm.elements[k];
+        const bad = !String(data[k] || "").trim();
+        target.closest(".field").classList.toggle("has-error", bad);
+        if (bad) ok = false;
+      });
+      const precoNum = Number(data.preco);
+      if (!isFinite(precoNum) || precoNum < 0) {
+        editForm.elements["preco"].closest(".field").classList.add("has-error"); ok = false;
+      }
+      const qtdNum = Number(data.quantidade);
+      if (!Number.isFinite(qtdNum) || qtdNum < 0) {
+        editForm.elements["quantidade"].closest(".field").classList.add("has-error"); ok = false;
+      }
+      if (!ok) return;
+
+      const payload = {
+        codigo:     current.codigo,
+        nome:       data.nome.trim(),
+        preco:      precoNum,
+        descricao:  (data.descricao || "").trim(),
+        quantidade: Number(qtdNum) | 0,
+        avaliacao:  Number(data.avaliacao) || 0,
+        categoria:  data.categoria.trim(),
+        imagem:     (data.imagem || "").trim(),
+      };
+
+      const btn = editForm.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      const original = btn.textContent;
+      btn.textContent = "Salvando...";
+      try {
+        const updated = await API.update(current.codigo, payload);
+        current = updated || payload;
+        closeEdit();
+        render(current);
+        window.toast && window.toast("Alterações salvas");
+      } catch (err) {
+        window.toast && window.toast(err.message || "Erro ao salvar");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = original;
+      }
+    });
+
+    // ---------- Confirm delete -----------------------------
+    function openConfirm() {
+      document.getElementById("confirmMsg").innerHTML =
+        `Tem certeza que deseja excluir <b>${esc(current?.nome || codigo)}</b>?<br/>Esta ação não pode ser desfeita.`;
+      confirmBack.classList.add("open");
+    }
+    function closeConfirm() { confirmBack.classList.remove("open"); }
+    confirmBack.addEventListener("click", (e) => { if (e.target === confirmBack) closeConfirm(); });
+    confirmBack.querySelector('[data-act="cancel"]').addEventListener("click", closeConfirm);
+    confirmBack.querySelector('[data-act="ok"]').addEventListener("click", async () => {
+      const btn = confirmBack.querySelector('[data-act="ok"]');
+      btn.disabled = true;
+      const original = btn.textContent;
+      btn.textContent = "Excluindo...";
+      try {
+        await API.remove(current.codigo);
+        window.toast && window.toast("Produto excluído");
+        setTimeout(() => { location.href = "index.html"; }, 500);
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = original;
+        window.toast && window.toast(err.message || "Erro ao excluir");
+      }
+    });
+
+    // ---------- utils --------------------------------------
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    }
+
+    load();
+  })();
+  </script>
+</body>
+</html>

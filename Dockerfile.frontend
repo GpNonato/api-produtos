@@ -1,0 +1,6 @@
+FROM nginx:alpine
+
+COPY index.html produto.html app.css produtos-client.js /usr/share/nginx/html/
+
+# Default nginx config serves /usr/share/nginx/html on port 80 — OK for our static pages.
+EXPOSE 80

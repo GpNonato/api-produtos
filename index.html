@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Produtos — Catálogo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css" />
+</head>
+<body data-screen-label="01 Catálogo">
+  <main class="sheet">
+
+    <h1 class="page-title">Produtos</h1>
+
+    <button class="read-me open" id="readMeBtn" aria-expanded="true">
+      <span class="chev">▸</span><span>Sobre</span>
+    </button>
+    <div class="read-me-body open" id="readMeBody">
+      Catálogo conectado à API REST de Produtos (Node.js + Express + SQL Server) em
+      <code>http://localhost:3000/api</code>. Cada item carregado via <code>fetch()</code>:
+      <code>GET /produtos</code> lista, <code>POST /produtos</code> cria,
+      <code>PUT&nbsp;/&nbsp;DELETE /produtos/{id}</code> atualiza/remove. Use o filtro no topo
+      pra reordenar, <b>▦/☰</b> alterna lista/grade, <b>+</b> adiciona produto, e <b>⋯</b>
+      em cada grupo edita ou exclui a categoria inteira.
+    </div>
+
+    <hr class="divider" />
+
+    <div class="section-bar">
+      <div class="filter-wrap">
+        <button class="section-pill" id="filterPill">
+          <span class="icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M2 3h12l-4.5 6v4l-3 1V9L2 3z"/></svg>
+          </span>
+          <span id="filterLabel">Últimos 12 itens</span>
+          <span class="chev">▾</span>
+        </button>
+        <div class="filter-menu" id="filterMenu">
+          <button class="opt" data-mode="last12">Últimos 12 itens</button>
+          <button class="opt" data-mode="recent_all">Mais recentes (todos)</button>
+          <button class="opt" data-mode="oldest">Mais antigos</button>
+          <div class="sep"></div>
+          <button class="opt" data-mode="price_desc">Maior preço</button>
+          <button class="opt" data-mode="price_asc">Menor preço</button>
+          <div class="sep"></div>
+          <button class="opt" data-mode="name_asc">Nome (A→Z)</button>
+          <button class="opt" data-mode="name_desc">Nome (Z→A)</button>
+        </div>
+      </div>
+      <div class="section-actions">
+        <button class="icon-btn" id="reloadBtn" title="Recarregar">↻</button>
+        <button class="icon-btn" id="viewBtn"   title="Alternar visualização">▦</button>
+        <button class="icon-btn" id="addBtn"    title="Adicionar produto">+</button>
+      </div>
+    </div>
+
+    <section class="bullet-block" id="list">
+      <div class="bj-group">
+        <div class="bj-group-head">
+          <span class="triangle">▾</span>
+          <span class="label skeleton" style="width:120px;height:14px;display:inline-block"></span>
+        </div>
+        <div class="bj-group-body">
+          <div class="bj-row"><span class="thumb skeleton"></span><span class="name skeleton" style="height:14px;width:60%"></span><span class="price skeleton" style="height:14px;width:60px"></span></div>
+          <div class="bj-row"><span class="thumb skeleton"></span><span class="name skeleton" style="height:14px;width:50%"></span><span class="price skeleton" style="height:14px;width:60px"></span></div>
+          <div class="bj-row"><span class="thumb skeleton"></span><span class="name skeleton" style="height:14px;width:70%"></span><span class="price skeleton" style="height:14px;width:60px"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="app-footer">
+      <span class="glyph">·</span>
+      <b>Gabriel Pedrosa do Carmo Nonato</b>
+      <span class="sep">·</span>
+      Engenharia de Software
+      <span class="sep">·</span>
+      RA <b>1522389</b>
+      <span class="glyph">·</span>
+    </footer>
+
+  </main>
+
+  <!-- ====================== ADD MODAL ====================== -->
+  <div class="modal-backdrop" id="addBack">
+    <div class="modal" role="dialog" aria-modal="true">
+      <h2>Novo produto</h2>
+      <div class="sub">Preencha os campos para criar um item via <code>POST&nbsp;/produtos</code>.</div>
+      <form id="addForm" novalidate>
+        <div class="grid">
+          <div class="field">
+            <label>Código</label>
+            <input name="codigo" readonly tabindex="-1" />
+            <div class="hint">Gerado automaticamente.</div>
+          </div>
+          <div class="field">
+            <label>Nome</label>
+            <input name="nome" placeholder="Ex.: Caneca esmaltada" required />
+            <div class="err">Informe o nome.</div>
+          </div>
+          <div class="field">
+            <label>Preço (R$)</label>
+            <input name="preco" type="number" min="0" step="0.01" placeholder="0,00" required />
+            <div class="err">Preço inválido.</div>
+          </div>
+          <div class="field">
+            <label>Quantidade</label>
+            <input name="quantidade" type="number" min="0" step="1" placeholder="0" required />
+            <div class="err">Quantidade inválida.</div>
+          </div>
+          <div class="field">
+            <label>Categoria</label>
+            <select name="categoria" required></select>
+            <input name="categoriaNova" placeholder="Nova categoria…" autocomplete="off" style="display:none;margin-top:6px" />
+            <div class="err">Selecione ou informe a categoria.</div>
+          </div>
+          <div class="field">
+            <label>Avaliação</label>
+            <div class="rating-row" data-rating="0">
+              <span class="star" data-v="1">★</span>
+              <span class="star" data-v="2">★</span>
+              <span class="star" data-v="3">★</span>
+              <span class="star" data-v="4">★</span>
+              <span class="star" data-v="5">★</span>
+            </div>
+            <input type="hidden" name="avaliacao" value="0" />
+          </div>
+          <div class="field full">
+            <label>URL da imagem</label>
+            <input name="imagem" placeholder="https://..." />
+            <div class="hint">Opcional. Use uma URL pública.</div>
+          </div>
+          <div class="field full">
+            <label>Descrição</label>
+            <textarea name="descricao" placeholder="Descreva o produto..."></textarea>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn" data-act="cancel">Cancelar</button>
+          <button type="submit" class="btn primary">Adicionar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =================== EDIT CATEGORY MODAL ===================== -->
+  <div class="modal-backdrop" id="renameBack">
+    <div class="modal" role="dialog" aria-modal="true" style="width:min(440px,100%)">
+      <h2>Editar categoria</h2>
+      <div class="sub">Renomeia o grupo (PUT em cada produto) ou exclui todos os produtos da categoria.</div>
+      <form id="renameForm" novalidate>
+        <div class="grid">
+          <div class="field full">
+            <label>Categoria atual</label>
+            <input id="renameOld" disabled />
+          </div>
+          <div class="field full">
+            <label>Nova categoria</label>
+            <input id="renameNew" required />
+            <div class="err">Informe a nova categoria.</div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn danger" data-act="delete">Excluir categoria</button>
+          <span style="flex:1"></span>
+          <button type="button" class="btn" data-act="cancel">Cancelar</button>
+          <button type="submit" class="btn primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =================== CONFIRM DIALOG ===================== -->
+  <div class="modal-backdrop" id="catConfirmBack">
+    <div class="confirm" role="alertdialog" aria-modal="true">
+      <h3>Excluir categoria?</h3>
+      <p id="catConfirmMsg">Esta ação não pode ser desfeita.</p>
+      <div class="modal-actions">
+        <button class="btn" data-act="cancel">Cancelar</button>
+        <button class="btn danger solid" data-act="ok">Excluir</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="produtos-client.js"></script>
+  <script>
+  (function () {
+    const API = window.ProdutoAPI;
+    const listEl    = document.getElementById("list");
+    const reload    = document.getElementById("reloadBtn");
+    const addBack   = document.getElementById("addBack");
+    const addForm   = document.getElementById("addForm");
+    const readBtn   = document.getElementById("readMeBtn");
+    const readBody  = document.getElementById("readMeBody");
+    const addBtn    = document.getElementById("addBtn");
+    const viewBtn   = document.getElementById("viewBtn");
+
+    // ---------- View mode (list / grid) ---------------------
+    const LS_VIEW = "produtos.viewMode";
+    let viewMode = localStorage.getItem(LS_VIEW) === "grid" ? "grid" : "list";
+    function refreshViewBtn() {
+      viewBtn.textContent = viewMode === "grid" ? "☰" : "▦";
+      viewBtn.title = viewMode === "grid" ? "Ver em lista" : "Ver em grade";
+    }
+    refreshViewBtn();
+    viewBtn.addEventListener("click", () => {
+      viewMode = viewMode === "grid" ? "list" : "grid";
+      localStorage.setItem(LS_VIEW, viewMode);
+      refreshViewBtn();
+      load();
+    });
+
+    let lastItems = [];
+    function allCategorias() {
+      const s = new Set();
+      for (const p of lastItems) if (p.categoria) s.add(p.categoria);
+      return [...s];
+    }
+    function nextCodigo(items) {
+      const nums = items
+        .map(p => /^P(\d+)$/i.exec(String(p.codigo || "")))
+        .filter(Boolean)
+        .map(m => Number(m[1]));
+      const max = nums.length ? Math.max(...nums) : 0;
+      return "P" + String(max + 1).padStart(3, "0");
+    }
+
+    // ---------- Read Me toggle ------------------------------
+    const LS_SOBRE = "produtos.sobreOpen";
+    const sobreSaved = localStorage.getItem(LS_SOBRE);
+    const sobreOpen = sobreSaved === null ? true : sobreSaved === "1";
+    readBtn.classList.toggle("open", sobreOpen);
+    readBody.classList.toggle("open", sobreOpen);
+    readBtn.setAttribute("aria-expanded", sobreOpen ? "true" : "false");
+
+    readBtn.addEventListener("click", () => {
+      const open = readBtn.classList.toggle("open");
+      readBody.classList.toggle("open", open);
+      readBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      localStorage.setItem(LS_SOBRE, open ? "1" : "0");
+    });
+
+    // ---------- Filter / sort modes -------------------------
+    const LS_MODE = "produtos.listMode";
+    function num(v) { const n = Number(v); return Number.isFinite(n) ? n : 0; }
+    const MODES = {
+      last12:     { label: "Últimos 12 itens", sort: (a,b) => num(b.id) - num(a.id), limit: 12 },
+      recent_all: { label: "Mais recentes",    sort: (a,b) => num(b.id) - num(a.id) },
+      oldest:     { label: "Mais antigos",     sort: (a,b) => num(a.id) - num(b.id) },
+      price_desc: { label: "Maior preço",      sort: (a,b) => num(b.preco) - num(a.preco) },
+      price_asc:  { label: "Menor preço",      sort: (a,b) => num(a.preco) - num(b.preco) },
+      name_asc:   { label: "Nome (A→Z)",       sort: (a,b) => String(a.nome||"").localeCompare(String(b.nome||""), "pt-BR") },
+      name_desc:  { label: "Nome (Z→A)",       sort: (a,b) => String(b.nome||"").localeCompare(String(a.nome||""), "pt-BR") },
+    };
+    let currentMode = localStorage.getItem(LS_MODE) || "last12";
+    if (!MODES[currentMode]) currentMode = "last12";
+
+    const filterPill  = document.getElementById("filterPill");
+    const filterMenu  = document.getElementById("filterMenu");
+    const filterLabel = document.getElementById("filterLabel");
+
+    function refreshFilterUI() {
+      filterLabel.textContent = MODES[currentMode].label;
+      filterMenu.querySelectorAll(".opt").forEach(b => {
+        b.classList.toggle("active", b.dataset.mode === currentMode);
+      });
+    }
+    refreshFilterUI();
+
+    filterPill.addEventListener("click", (e) => {
+      e.stopPropagation();
+      filterMenu.classList.toggle("open");
+    });
+    document.addEventListener("click", (e) => {
+      if (!filterMenu.contains(e.target) && e.target !== filterPill && !filterPill.contains(e.target)) {
+        filterMenu.classList.remove("open");
+      }
+    });
+    filterMenu.querySelectorAll(".opt").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentMode = btn.dataset.mode;
+        localStorage.setItem(LS_MODE, currentMode);
+        refreshFilterUI();
+        filterMenu.classList.remove("open");
+        load();
+      });
+    });
+
+    // ---------- Load + render -------------------------------
+    async function load() {
+      try {
+        const all = await API.list();
+        const mode = MODES[currentMode];
+        const sorted = Array.isArray(all) ? all.slice().sort(mode.sort) : [];
+        lastItems = sorted;
+        const items = mode.limit ? sorted.slice(0, mode.limit) : sorted;
+        render(items);
+      } catch (err) {
+        console.error(err);
+        listEl.innerHTML = `
+          <div class="empty">
+            <b>Não foi possível carregar o catálogo.</b><br/>
+            ${escapeHtml(err.message || "Erro desconhecido")}<br/>
+            <button class="btn em-btn" id="retry">Tentar novamente</button>
+          </div>`;
+        document.getElementById("retry").onclick = load;
+      }
+    }
+
+    function render(items) {
+      const groups = new Map();
+      for (const p of items) {
+        const k = p.categoria || "Sem categoria";
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(p);
+      }
+
+      if (groups.size === 0) {
+        listEl.innerHTML = `
+          <div class="empty">
+            <b>Nenhum produto cadastrado.</b><br/>
+            Comece criando o primeiro item.<br/>
+            <button class="btn primary em-btn" id="firstAdd">+ Adicionar produto</button>
+          </div>`;
+        document.getElementById("firstAdd").onclick = openAdd;
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      for (const [cat, arr] of groups) {
+        frag.appendChild(renderGroup(cat, arr));
+      }
+      listEl.innerHTML = "";
+      listEl.appendChild(frag);
+      listEl.classList.toggle("grid", viewMode === "grid");
+    }
+
+    function renderGroup(cat, arr) {
+      const g = document.createElement("div");
+      g.className = "bj-group";
+      g.innerHTML = `
+        <div class="bj-group-head">
+          <span class="triangle" title="Recolher">▾</span>
+          <span class="label">${escapeHtml(cat)}</span>
+          <span class="count">${arr.length}</span>
+          <span class="spacer"></span>
+          <span class="more" title="Mais">⋯</span>
+          <span class="plus" title="Adicionar nessa categoria" data-cat="${escapeAttr(cat)}">+</span>
+        </div>
+        <div class="bj-group-body"></div>
+      `;
+      const body = g.querySelector(".bj-group-body");
+      const tri = g.querySelector(".triangle");
+      const label = g.querySelector(".label");
+      function toggleCollapse() {
+        const collapsed = tri.classList.toggle("collapsed");
+        body.classList.toggle("collapsed", collapsed);
+      }
+      tri.addEventListener("click", toggleCollapse);
+      label.addEventListener("click", toggleCollapse);
+      label.style.cursor = "pointer";
+      g.querySelector(".plus").addEventListener("click", (e) => {
+        e.stopPropagation();
+        openAdd({ categoria: cat });
+      });
+      g.querySelector(".more").addEventListener("click", (e) => {
+        e.stopPropagation();
+        openRename(cat, arr);
+      });
+
+      for (const p of arr) body.appendChild(renderRow(p));
+
+      const add = document.createElement("button");
+      add.type = "button";
+      add.className = "add-row";
+      add.innerHTML = `<span class="plus">+</span><span>Novo</span>`;
+      add.addEventListener("click", () => openAdd({ categoria: cat }));
+      body.appendChild(add);
+
+      return g;
+    }
+
+    function renderRow(p) {
+      const row = document.createElement("a");
+      row.className = "bj-row";
+      row.href = `produto.html?codigo=${encodeURIComponent(p.codigo)}`;
+      const thumb = p.imagem
+        ? `<span class="thumb" style="background-image:url('${escapeAttr(p.imagem)}')"></span>`
+        : `<span class="thumb"></span>`;
+      row.innerHTML = `
+        ${thumb}
+        <span class="name">${escapeHtml(p.nome || "(sem nome)")}</span>
+        <span class="price">${API.formatPrice(p.preco)}</span>
+        <span class="row-arrow">↗</span>
+      `;
+      row.style.color = "inherit";
+      row.style.textDecoration = "none";
+      return row;
+    }
+
+    // ---------- Add modal -----------------------------------
+    function openAdd(prefill) {
+      addForm.reset();
+      addForm.querySelectorAll(".field").forEach(f => f.classList.remove("has-error"));
+      setRating(0);
+      // auto-generate codigo
+      addForm.elements["codigo"].value = nextCodigo(lastItems);
+      // populate categoria select + reset "nova" input
+      const sel = addForm.elements["categoria"];
+      const nova = addForm.elements["categoriaNova"];
+      const cats = allCategorias().sort((a, b) => a.localeCompare(b, "pt-BR"));
+      sel.innerHTML =
+        `<option value="" disabled selected>Selecione…</option>` +
+        cats.map(c => `<option value="${escapeAttr(c)}">${escapeHtml(c)}</option>`).join("") +
+        `<option value="__new__">+ Nova categoria…</option>`;
+      nova.style.display = "none";
+      nova.value = "";
+      if (prefill) {
+        for (const [k, v] of Object.entries(prefill)) {
+          if (k === "codigo") continue; // never override auto-generated codigo
+          const el = addForm.elements[k];
+          if (el && v != null) el.value = v;
+        }
+      }
+      addBack.classList.add("open");
+      setTimeout(() => addForm.elements["nome"].focus(), 50);
+    }
+
+    // Toggle "Nova categoria" input when picking the special option
+    addForm.elements["categoria"].addEventListener("change", () => {
+      const sel = addForm.elements["categoria"];
+      const nova = addForm.elements["categoriaNova"];
+      if (sel.value === "__new__") {
+        nova.style.display = "";
+        setTimeout(() => nova.focus(), 50);
+      } else {
+        nova.style.display = "none";
+        nova.value = "";
+      }
+    });
+    function closeAdd() { addBack.classList.remove("open"); }
+
+    addBtn.addEventListener("click", () => openAdd());
+    reload.addEventListener("click", () => { listEl.innerHTML = ""; load(); });
+    addBack.addEventListener("click", (e) => { if (e.target === addBack) closeAdd(); });
+    addForm.querySelector('[data-act="cancel"]').addEventListener("click", closeAdd);
+
+    // rating control
+    const rate = addForm.querySelector(".rating-row");
+    const stars = [...rate.querySelectorAll(".star")];
+    stars.forEach(s => {
+      s.addEventListener("click", () => setRating(Number(s.dataset.v)));
+    });
+    function setRating(v) {
+      rate.dataset.rating = v;
+      addForm.elements["avaliacao"].value = v;
+      stars.forEach(s => s.classList.toggle("on", Number(s.dataset.v) <= v));
+    }
+
+    addForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(addForm).entries());
+      // Resolve categoria: special "__new__" → use Nova input value
+      if (data.categoria === "__new__") {
+        data.categoria = String(data.categoriaNova || "").trim();
+      }
+      let ok = true;
+      ["nome", "categoria"].forEach(k => {
+        const target = k === "categoria"
+          ? (addForm.elements["categoria"].value === "__new__"
+              ? addForm.elements["categoriaNova"]
+              : addForm.elements["categoria"])
+          : addForm.elements[k];
+        const f = target.closest(".field");
+        const bad = !String(data[k] || "").trim();
+        f.classList.toggle("has-error", bad);
+        if (bad) ok = false;
+      });
+      const precoNum = Number(data.preco);
+      if (!isFinite(precoNum) || precoNum < 0) {
+        addForm.elements["preco"].closest(".field").classList.add("has-error");
+        ok = false;
+      }
+      const qtdNum = Number(data.quantidade);
+      if (!Number.isFinite(qtdNum) || qtdNum < 0) {
+        addForm.elements["quantidade"].closest(".field").classList.add("has-error");
+        ok = false;
+      }
+      if (!ok) return;
+
+      const payload = {
+        codigo:     data.codigo.trim(),
+        nome:       data.nome.trim(),
+        preco:      precoNum,
+        descricao:  (data.descricao || "").trim(),
+        quantidade: Number(qtdNum) | 0,
+        avaliacao:  Number(data.avaliacao) || 0,
+        categoria:  data.categoria.trim(),
+        imagem:     (data.imagem || "").trim(),
+      };
+
+      const submitBtn = addForm.querySelector('button[type="submit"]');
+      submitBtn.disabled = true;
+      const original = submitBtn.textContent;
+      submitBtn.textContent = "Salvando...";
+      try {
+        await API.create(payload);
+        closeAdd();
+        window.toast && window.toast("Produto adicionado");
+        await load();
+      } catch (err) {
+        window.toast && window.toast(err.message || "Erro ao salvar");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = original;
+      }
+    });
+
+    // ---------- Rename category modal -----------------------
+    const renameBack = document.getElementById("renameBack");
+    const renameForm = document.getElementById("renameForm");
+    const renameOld  = document.getElementById("renameOld");
+    const renameNew  = document.getElementById("renameNew");
+    let renameItems = [];
+
+    function openRename(cat, items) {
+      renameItems = items;
+      renameOld.value = cat;
+      renameNew.value = cat;
+      renameNew.closest(".field").classList.remove("has-error");
+      renameBack.classList.add("open");
+      setTimeout(() => { renameNew.focus(); renameNew.select(); }, 50);
+    }
+    function closeRename() { renameBack.classList.remove("open"); }
+    renameBack.addEventListener("click", (e) => { if (e.target === renameBack) closeRename(); });
+    renameForm.querySelector('[data-act="cancel"]').addEventListener("click", closeRename);
+
+    // ---------- Delete category confirm ---------------------
+    const catConfirmBack = document.getElementById("catConfirmBack");
+    const catConfirmMsg  = document.getElementById("catConfirmMsg");
+    let pendingDelete = { cat: "", items: [] };
+
+    function openDeleteCategoria() {
+      const cat = renameOld.value;
+      pendingDelete = { cat, items: renameItems.slice() };
+      const n = renameItems.length;
+      catConfirmMsg.innerHTML = n
+        ? `Excluir a categoria <b>${escapeHtml(cat)}</b> removerá <b>${n}</b> produto${n>1?"s":""} do banco. Esta ação não pode ser desfeita.`
+        : `Excluir a categoria <b>${escapeHtml(cat)}</b>? (grupo vazio, apenas local)`;
+      catConfirmBack.classList.add("open");
+    }
+    function closeCatConfirm() { catConfirmBack.classList.remove("open"); }
+    catConfirmBack.addEventListener("click", (e) => { if (e.target === catConfirmBack) closeCatConfirm(); });
+    catConfirmBack.querySelector('[data-act="cancel"]').addEventListener("click", closeCatConfirm);
+    renameForm.querySelector('[data-act="delete"]').addEventListener("click", openDeleteCategoria);
+
+    catConfirmBack.querySelector('[data-act="ok"]').addEventListener("click", async () => {
+      const btn = catConfirmBack.querySelector('[data-act="ok"]');
+      btn.disabled = true;
+      const original = btn.textContent;
+      btn.textContent = "Excluindo...";
+      try {
+        for (const p of pendingDelete.items) {
+          await API.remove(p.codigo);
+        }
+        closeCatConfirm();
+        closeRename();
+        window.toast && window.toast(`Categoria "${pendingDelete.cat}" excluída`);
+        await load();
+      } catch (err) {
+        window.toast && window.toast(err.message || "Erro ao excluir");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = original;
+      }
+    });
+
+    renameForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const novo = renameNew.value.trim();
+      const antigo = renameOld.value;
+      if (!novo) {
+        renameNew.closest(".field").classList.add("has-error");
+        return;
+      }
+      if (novo === antigo) { closeRename(); return; }
+
+      const btn = renameForm.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      const original = btn.textContent;
+      btn.textContent = "Salvando...";
+      try {
+        for (const p of renameItems) {
+          await API.update(p.codigo, { ...p, categoria: novo });
+        }
+        closeRename();
+        window.toast && window.toast(`Categoria "${antigo}" → "${novo}"`);
+        await load();
+      } catch (err) {
+        window.toast && window.toast(err.message || "Erro ao renomear");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = original;
+      }
+    });
+
+    // ---------- utils ---------------------------------------
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    }
+    function escapeAttr(s) { return escapeHtml(s); }
+
+    // ---------- boot ----------------------------------------
+    load();
+  })();
+  </script>
+</body>
+</html>

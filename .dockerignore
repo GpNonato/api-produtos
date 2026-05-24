@@ -1,0 +1,12 @@
+node_modules
+npm-debug.log
+.git
+.gitignore
+*.md
+relatorio-testes.pdf
+img
+_design_tmp
+.vscode
+.env
+Dockerfile*
+docker-compose*
