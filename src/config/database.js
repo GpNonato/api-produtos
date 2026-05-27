@@ -1,4 +1,3 @@
-// Reads from env vars when present (used by Docker); falls back to local values.
 const config = {
   server: process.env.DB_SERVER || 'localhost',
   authentication: {

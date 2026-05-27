@@ -1,5 +1,5 @@
-var config = require('./dbconfig')
 const sql = require('mssql')
+const config = require('../../config/database')
 
 async function getProdutos() {
   try {
@@ -92,5 +92,5 @@ module.exports = {
   getProdutosByCategoria,
   criarProduto,
   atualizarProduto,
-  deletarProduto
+  deletarProduto,
 }

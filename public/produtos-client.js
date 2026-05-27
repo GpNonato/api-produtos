@@ -2,7 +2,7 @@
    Produtos API client (frontend)
    Talks to the Node.js + Express + SQL Server backend.
 
-   Backend routes (see ./api.js):
+   Backend routes (see src/modules/produtos/produto.routes.js):
      GET    {base}/produtos
      GET    {base}/produtos/codigo/{codigo}
      GET    {base}/produtos/categoria/{categoria}
